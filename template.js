@@ -918,6 +918,9 @@ function createDeck({ title, header, theme, palette = "navy", presenter, usePres
   // names on top. A row carries up to two bars -- what was done (solid, upper)
   // and what is planned (lighter, lower); with only one it sits in the middle.
   //   start, end: "YYYY-MM-DD" (inclusive)
+  //   perWeek: n -- instead of days, n equal cells per week and no weekends;
+  //           start/end are not needed and a range is [[week, cell], [week, cell]]
+  //           (both from 1), e.g. [[1, 3], [2, 4]]
   //   weeks:  [{ from: "YYYY-MM-DD", label: "12월 1주차" }] -- names over the axis
   //   groups: [{ label, items: [{ title, done: [from, to], plan: [from, to] }] }]
   //   holidays: ["YYYY-MM-DD"]; marker: { date, label } -- a dashed line (e.g. the
@@ -925,19 +928,21 @@ function createDeck({ title, header, theme, palette = "navy", presenter, usePres
   //   legend: { done, plan } texts, or [[label, "done" | "plan"], ...] to set the
   //           order; false for none. legendAt "bottom" (centred) or "top" (right,
   //           over the week names). colors: { done, plan } to swap the bar colours
-  function gantt(slide, name, { x = MX, y = 1.75, w = CW, start, end, weeks = [], groups, holidays = [], marker, rowH = 0.4, legend = { done: "실적", plan: "계획" }, legendAt = "bottom", colors = {} } = {}) {
+  function gantt(slide, name, { x = MX, y = 1.75, w = CW, start, end, weeks = [], groups, holidays = [], marker, rowH = 0.4, legend = { done: "실적", plan: "계획" }, legendAt = "bottom", colors = {}, perWeek } = {}) {
     const DONE = colors.done || NAVY;
     const PLAN = colors.plan || C.accent2;
     const DAY = 86400000;
     const t = (s) => Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10));
-    const t0 = t(start);
-    const days = Math.round((t(end) - t0) / DAY) + 1;
+    const t0 = perWeek ? 0 : t(start);
+    const days = perWeek ? weeks.length * perWeek : Math.round((t(end) - t0) / DAY) + 1;
     const groupW = 1.15;
     const labelW = 2.45;
     const tx = x + groupW + labelW;
     const tw = w - groupW - labelW;
     const dw = tw / days;
-    const dx = (s) => tx + ((t(s) - t0) / DAY) * dw;
+    // a position is a date, or with perWeek a [week, cell] pair (both from 1)
+    const cellOf = (v) => (perWeek ? (v[0] - 1) * perWeek + (v[1] - 1) : (t(v) - t0) / DAY);
+    const dx = (v) => tx + cellOf(v) * dw;
     const weekH = 0.32;
     const rowsTop = y + weekH;
     const count = groups.reduce((n, g) => n + g.items.length, 0);
@@ -945,8 +950,22 @@ function createDeck({ title, header, theme, palette = "navy", presenter, usePres
     const off = new Set(holidays);
     const HOLIDAY = "FBE5E2";
 
+    // perWeek: equal cells, a firmer line between weeks, the week's first date underneath
+    if (perWeek) {
+      for (let i = 1; i < days; i++) {
+        const edge = i % perWeek === 0;
+        vline(slide, `${name}-cell-${i}`, tx + i * dw, rowsTop, bottom - rowsTop, { color: edge ? C.accent2 : "E9EBEF", width: edge ? 0.75 : 0.5 });
+      }
+      weeks.forEach((wk, i) => {
+        if (!wk.from) return;
+        const day = new Date(t(wk.from));
+        const label = `${day.getUTCMonth() + 1}/${day.getUTCDate()}(월)`;
+        text(slide, `${name}-date-${i}`, label, { x: tx + i * perWeek * dw - 0.5, y: bottom + 0.06, w: 1.0, h: 0.24, fontSize: 9, color: C.accent3, align: "center", valign: "middle" });
+      });
+    }
+
     // columns: weekends grey, holidays pale red, a hairline per day
-    for (let i = 0; i < days; i++) {
+    for (let i = 0; i < (perWeek ? 0 : days); i++) {
       const day = new Date(t0 + i * DAY);
       const iso = day.toISOString().slice(0, 10);
       const wd = day.getUTCDay();
@@ -964,8 +983,8 @@ function createDeck({ title, header, theme, palette = "navy", presenter, usePres
 
     // week names over the axis
     weeks.forEach((wk, i) => {
-      const a = dx(wk.from);
-      const b = i < weeks.length - 1 ? dx(weeks[i + 1].from) : tx + tw;
+      const a = perWeek ? tx + i * perWeek * dw : dx(wk.from);
+      const b = i < weeks.length - 1 ? (perWeek ? tx + (i + 1) * perWeek * dw : dx(weeks[i + 1].from)) : tx + tw;
       labelBox(slide, `${name}-week-${i}`, wk.label, a + 0.02, y, b - a - 0.04, weekH - 0.06, { shape: "rect", fill: i % 2 ? TINT : "E4E9F2", line: null, fontSize: 10, bold: true, color: NAVY, margin: [0, 0, 3, 0] });
     });
     slide.addShape(pres.shapes.LINE, { objectName: `${name}-head-line`, x, y: rowsTop, w, h: 0, line: { color: NAVY, width: 1.25 } });
