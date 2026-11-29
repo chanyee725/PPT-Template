@@ -922,8 +922,12 @@ function createDeck({ title, header, theme, palette = "navy", presenter, usePres
   //   groups: [{ label, items: [{ title, done: [from, to], plan: [from, to] }] }]
   //   holidays: ["YYYY-MM-DD"]; marker: { date, label } -- a dashed line (e.g. the
   //           report day) with its label just above the week names
-  //   legend: { done, plan } texts, false for none
-  function gantt(slide, name, { x = MX, y = 1.75, w = CW, start, end, weeks = [], groups, holidays = [], marker, rowH = 0.4, legend = { done: "실적", plan: "계획" } } = {}) {
+  //   legend: { done, plan } texts, or [[label, "done" | "plan"], ...] to set the
+  //           order; false for none. legendAt "bottom" (centred) or "top" (right,
+  //           over the week names). colors: { done, plan } to swap the bar colours
+  function gantt(slide, name, { x = MX, y = 1.75, w = CW, start, end, weeks = [], groups, holidays = [], marker, rowH = 0.4, legend = { done: "실적", plan: "계획" }, legendAt = "bottom", colors = {} } = {}) {
+    const DONE = colors.done || NAVY;
+    const PLAN = colors.plan || C.accent2;
     const DAY = 86400000;
     const t = (s) => Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10));
     const t0 = t(start);
@@ -979,8 +983,8 @@ function createDeck({ title, header, theme, palette = "navy", presenter, usePres
         const both = it.done && it.plan;
         const bh = both ? rowH * 0.3 : rowH * 0.42;
         const cy = ry + rowH / 2;
-        if (it.done) { const s = span(it.done); slide.addShape(pres.shapes.RECTANGLE, { objectName: `${key}-done`, x: s.x, y: both ? cy - bh - 0.01 : cy - bh / 2, w: s.w, h: bh, fill: { color: NAVY }, line: { type: "none" } }); }
-        if (it.plan) { const s = span(it.plan); slide.addShape(pres.shapes.RECTANGLE, { objectName: `${key}-plan`, x: s.x, y: both ? cy + 0.01 : cy - bh / 2, w: s.w, h: bh, fill: { color: C.accent2 }, line: { type: "none" } }); }
+        if (it.done) { const s = span(it.done); slide.addShape(pres.shapes.RECTANGLE, { objectName: `${key}-done`, x: s.x, y: both ? cy - bh - 0.01 : cy - bh / 2, w: s.w, h: bh, fill: { color: DONE }, line: { type: "none" } }); }
+        if (it.plan) { const s = span(it.plan); slide.addShape(pres.shapes.RECTANGLE, { objectName: `${key}-plan`, x: s.x, y: both ? cy + 0.01 : cy - bh / 2, w: s.w, h: bh, fill: { color: PLAN }, line: { type: "none" } }); }
         row++;
         if (row < count) slide.addShape(pres.shapes.LINE, { objectName: `${key}-rule`, x: x + groupW, y: ry + rowH, w: w - groupW, h: 0, line: { color: "E9EBEF", width: 0.5 } });
       });
@@ -995,11 +999,13 @@ function createDeck({ title, header, theme, palette = "navy", presenter, usePres
     }
 
     if (legend) {
-      const keys = [[legend.done, NAVY], [legend.plan, C.accent2]];
+      // { done, plan } in that order, or [[label, "done" | "plan"], ...] in any order
+      const pairs = Array.isArray(legend) ? legend : [[legend.done, "done"], [legend.plan, "plan"]];
+      const keys = pairs.map(([label, kind]) => [label, kind === "done" ? DONE : PLAN]);
       if (holidays.length) keys.push(["휴일", HOLIDAY]);
       const kw = 1.05;
-      let lx = x + w / 2 - (keys.length * kw) / 2;
-      const ly = bottom + 0.38;
+      let lx = legendAt === "top" ? x + w - keys.length * kw : x + w / 2 - (keys.length * kw) / 2;
+      const ly = legendAt === "top" ? y - 0.32 : bottom + 0.38;
       keys.forEach(([label, color], i) => {
         slide.addShape(pres.shapes.RECTANGLE, { objectName: `${name}-key-${i}`, x: lx, y: ly + 0.07, w: 0.28, h: 0.12, fill: { color }, line: { type: "none" } });
         text(slide, `${name}-key-${i}-text`, label, { x: lx + 0.36, y: ly, w: kw - 0.4, h: 0.26, fontSize: 9.5, color: C.accent3, valign: "middle" });
