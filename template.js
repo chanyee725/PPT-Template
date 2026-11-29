@@ -690,6 +690,144 @@ function createDeck({ title, header, theme, palette = "navy", presenter, usePres
     });
   }
 
+  // A system figure in the style of a paper: labelled regions, boxes with a
+  // title and a small note, and right-angled arrows with circled step numbers.
+  // Every position is in inches from (x, y), so the caller lays it out.
+  //   groups: [{ label, x, y, w, h, tone }] -- tone "tint" (pale fill), "plain"
+  //           (white, grey border), "dashed" (a boundary such as a container),
+  //           "grey"
+  //   nodes:  [{ id, title, sub, x, y, w, h, strong }] -- strong: navy border
+  //   edges:  [{ from, to, label, step, dashed, both, fromSide, toSide, mid, via, at }]
+  //           sides are "left" "right" "top" "bottom" (picked from the layout
+  //           when left out); `mid` moves the bend of a three-part route;
+  //           `via` lists the corners [[x, y], ...] itself; `at` picks the
+  //           segment that carries the label (default the longest).
+  //   legend: true (or { solid, dashed, step } texts) draws a one-line key
+  //           under the figure.
+  // Lines are drawn level and as rotated level lines (no zero widths, no
+  // flips), each segment its own shape, so editors keep them where they are.
+  function archDiagram(slide, name, { x: ox = MX, y: oy = 2.0, groups = [], nodes = [], edges = [], legend = false } = {}) {
+    const box = {};
+    const P = (px, py) => ({ x: ox + px, y: oy + py });
+
+    groups.forEach((g, i) => {
+      const tone = g.tone || "tint";
+      const fill = tone === "tint" ? TINT : tone === "grey" ? "F4F5F7" : C.background1;
+      const line = tone === "dashed" ? { color: NAVY, width: 1, dashType: "dash" } : { color: C.accent2, width: 0.75 };
+      slide.addShape(pres.shapes.ROUNDED_RECTANGLE, { objectName: `${name}-group-${i}`, x: ox + g.x, y: oy + g.y, w: g.w, h: g.h, rectRadius: 0.06, fill: { color: fill }, line });
+      if (g.label) text(slide, `${name}-group-${i}-label`, g.label, { x: ox + g.x + 0.14, y: oy + g.y + 0.08, w: g.w - 0.28, h: 0.24, fontSize: 10.5, bold: true, color: NAVY, valign: "middle" });
+    });
+
+    nodes.forEach((n) => { box[n.id] = { x: ox + n.x, y: oy + n.y, w: n.w, h: n.h }; });
+
+    const anchor = (b, side, at = 0.5) =>
+      side === "left" ? { x: b.x, y: b.y + b.h * at } : side === "right" ? { x: b.x + b.w, y: b.y + b.h * at }
+        : side === "top" ? { x: b.x + b.w * at, y: b.y } : { x: b.x + b.w * at, y: b.y + b.h };
+    const level = (side) => side === "left" || side === "right";
+
+    function route(e) {
+      const a = box[e.from], b = box[e.to];
+      if (!a || !b) throw new Error(`archDiagram: no node "${!a ? e.from : e.to}"`);
+      let fs = e.fromSide, ts = e.toSide;
+      if (!fs || !ts) {
+        if (b.x >= a.x + a.w) { fs = fs || "right"; ts = ts || "left"; }
+        else if (a.x >= b.x + b.w) { fs = fs || "left"; ts = ts || "right"; }
+        else if (b.y >= a.y + a.h) { fs = fs || "bottom"; ts = ts || "top"; }
+        else { fs = fs || "top"; ts = ts || "bottom"; }
+      }
+      let p0 = anchor(a, fs, e.fromAt), p1 = anchor(b, ts, e.toAt);
+      if (e.via) return [p0, ...e.via.map(([vx, vy]) => P(vx, vy)), p1];
+      // facing level sides that overlap vertically: one straight line at the shared height
+      if (level(fs) && level(ts) && e.fromAt === undefined && e.toAt === undefined) {
+        const top = Math.max(a.y, b.y), bottom = Math.min(a.y + a.h, b.y + b.h);
+        if (bottom - top > 0.1) { const yy = (top + bottom) / 2; p0 = { x: p0.x, y: yy }; p1 = { x: p1.x, y: yy }; }
+      }
+      if (Math.abs(p0.y - p1.y) < 0.01 || Math.abs(p0.x - p1.x) < 0.01) return [p0, p1];
+      if (level(fs) && level(ts)) { const mx = e.mid !== undefined ? ox + e.mid : (p0.x + p1.x) / 2; return [p0, { x: mx, y: p0.y }, { x: mx, y: p1.y }, p1]; }
+      if (!level(fs) && !level(ts)) { const my = e.mid !== undefined ? oy + e.mid : (p0.y + p1.y) / 2; return [p0, { x: p0.x, y: my }, { x: p1.x, y: my }, p1]; }
+      return level(fs) ? [p0, { x: p1.x, y: p0.y }, p1] : [p0, { x: p0.x, y: p1.y }, p1];
+    }
+
+    function segment(key, a, b, look, headStart, headEnd) {
+      const l = Object.assign({}, look);
+      if (Math.abs(a.y - b.y) < 0.01) {
+        const forward = b.x > a.x;
+        if (headEnd) l[forward ? "endArrowType" : "beginArrowType"] = "triangle";
+        if (headStart) l[forward ? "beginArrowType" : "endArrowType"] = "triangle";
+        slide.addShape(pres.shapes.LINE, { objectName: key, x: Math.min(a.x, b.x), y: a.y, w: Math.abs(b.x - a.x), h: 0, line: l });
+      } else {
+        const down = b.y > a.y;
+        if (headEnd) l[down ? "endArrowType" : "beginArrowType"] = "triangle";
+        if (headStart) l[down ? "beginArrowType" : "endArrowType"] = "triangle";
+        vline(slide, key, a.x, Math.min(a.y, b.y), Math.abs(b.y - a.y), l);
+      }
+    }
+
+    const marks = [];
+    edges.forEach((e, i) => {
+      const key = `${name}-edge-${i}`;
+      const pts = route(e);
+      const look = e.dashed ? { color: C.accent3, width: 1, dashType: "dash" } : { color: NAVY, width: 1 };
+      for (let k = 0; k < pts.length - 1; k++) segment(`${key}-${k}`, pts[k], pts[k + 1], look, e.both && k === 0, k === pts.length - 2);
+      if (!e.label && !e.step) return;
+      let si = e.at;
+      if (si === undefined) {
+        let best = -1;
+        for (let k = 0; k < pts.length - 1; k++) {
+          const len = Math.abs(pts[k + 1].x - pts[k].x) + Math.abs(pts[k + 1].y - pts[k].y);
+          if (len > best) { best = len; si = k; }
+        }
+      }
+      marks.push({ key, e, a: pts[si], b: pts[si + 1] });
+    });
+
+    nodes.forEach((n) => {
+      const b = box[n.id];
+      const runs = [{ text: n.title, options: { bold: true, fontSize: n.size || 11, color: C.text1, breakLine: !!n.sub } }];
+      if (n.sub) runs.push({ text: n.sub, options: { fontSize: 9, color: C.accent3 } });
+      labelBox(slide, `${name}-node-${n.id}`, runs, b.x, b.y, b.w, b.h, {
+        fill: C.background1, line: n.strong ? { color: NAVY, width: 1.25 } : { color: C.accent2, width: 0.75 }, radius: 0.08, margin: [3, 3, 5, 0], lineSpacingMultiple: 0.95,
+      });
+    });
+
+    // step badges and labels last, so nothing covers them
+    const d = 0.22;
+    marks.forEach(({ key, e, a, b }) => {
+      const label = e.label || "";
+      const lw = label ? textWidth(label, 9) + 0.12 : 0;
+      const bw = e.step ? d + 0.05 : 0;
+      if (Math.abs(a.y - b.y) < 0.01) {
+        const cx = (a.x + b.x) / 2;
+        const left = cx - (bw + lw) / 2;
+        const top = a.y - d - 0.03;
+        if (e.step) badge(`${key}-step`, e.step, left, top);
+        if (label) text(slide, `${key}-label`, label, { x: left + bw, y: top, w: lw, h: d, fontSize: 9, color: e.dashed ? C.accent3 : C.text1, valign: "middle" });
+      } else {
+        const cy = (a.y + b.y) / 2;
+        if (e.step) badge(`${key}-step`, e.step, a.x + 0.06, cy - d / 2);
+        if (label) text(slide, `${key}-label`, label, { x: a.x + 0.06 + bw, y: cy - d / 2, w: lw, h: d, fontSize: 9, color: e.dashed ? C.accent3 : C.text1, valign: "middle" });
+      }
+    });
+    function badge(key, n, bx, by) {
+      labelBox(slide, key, String(n), bx, by, d, d, { shape: "ellipse", fill: NAVY, line: null, fontSize: 9, bold: true, color: C.background1, margin: [0, 0, 2, 0] });
+    }
+
+    if (legend) {
+      const key = Object.assign({ solid: "명령 · 데이터", dashed: "보조 경로", step: "진행 순서" }, legend === true ? {} : legend);
+      const bottom = Math.max(...groups.map((g) => oy + g.y + g.h), ...nodes.map((n) => oy + n.y + n.h));
+      const ly = bottom + 0.12;
+      let lx = ox;
+      slide.addShape(pres.shapes.LINE, { objectName: `${name}-key-solid`, x: lx, y: ly + 0.12, w: 0.4, h: 0, line: { color: NAVY, width: 1, endArrowType: "triangle" } });
+      text(slide, `${name}-key-solid-text`, key.solid, { x: lx + 0.48, y: ly, w: 1.0, h: 0.24, fontSize: 9, color: C.accent3, valign: "middle" });
+      lx += 1.6;
+      slide.addShape(pres.shapes.LINE, { objectName: `${name}-key-dash`, x: lx, y: ly + 0.12, w: 0.4, h: 0, line: { color: C.accent3, width: 1, dashType: "dash", endArrowType: "triangle" } });
+      text(slide, `${name}-key-dash-text`, key.dashed, { x: lx + 0.48, y: ly, w: textWidth(key.dashed, 9) + 0.2, h: 0.24, fontSize: 9, color: C.accent3, valign: "middle" });
+      lx += 0.48 + textWidth(key.dashed, 9) + 0.5;
+      badge(`${name}-key-step`, 1, lx, ly + 0.01);
+      text(slide, `${name}-key-step-text`, key.step, { x: lx + d + 0.08, y: ly, w: 1.0, h: 0.24, fontSize: 9, color: C.accent3, valign: "middle" });
+    }
+  }
+
   // Big numbers in pale tiles, side by side (or stacked with column: true).
   //   tiles: [{ label, value, unit, badge }] -- badge is a short mark (e.g. "x")
   //   in a navy circle before the label. Every piece is its own one-line
@@ -769,7 +907,7 @@ function createDeck({ title, header, theme, palette = "navy", presenter, usePres
   return {
     pres, C, W, H, MX, CW,
     cover, contents, divider, content, closing, ending, phaseOverview, phaseDetail,
-    text, bullets, vline, barLabel, tabBox, stat, pill, summary, caption, downArrow, rightArrow, phaseFlow, photo, video, flowArrow, labelBox, calendar, sequenceDiagram, valueTiles, barChart, table, high, strong,
+    text, bullets, vline, barLabel, tabBox, stat, pill, summary, caption, downArrow, rightArrow, phaseFlow, photo, video, flowArrow, labelBox, calendar, sequenceDiagram, archDiagram, valueTiles, barChart, table, high, strong,
     save,
   };
 }

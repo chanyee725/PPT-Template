@@ -108,6 +108,7 @@ d.phaseDetail(1, { title: "로봇 셋업 — 툴 오프셋", ... });   // 같은
 | `flowArrow(s, name, cx, cy, len)` | (cx, cy) 를 가운데로 하는 가는 화살표(→). 사진 둘을 단계로 이을 때 |
 | `video(s, name, path, x, y, w, h, { cover, caption })` | 슬라이드에 넣는 영상(mp4). `cover` 는 재생 전 보이는 PNG |
 | `sequenceDiagram(s, name, panels, { loopLabel })` | UML 시퀀스 다이어그램. 패널 여럿을 나란히(참여자 수에 비례한 폭), 바깥 `loop` 틀. 패널은 `{ title, lanes, events, while: { rows, label } }`, 사건은 `[from, to, label, kind]` — `act` 는 참여자 자신의 동작(테두리 상자), `call` 은 네이비 실선 화살표, `reply` 는 회색 점선 |
+| `archDiagram(s, name, { x, y, groups, nodes, edges, legend })` | 논문 그림 스타일의 구조도. `groups` 는 `{ label, x, y, w, h, tone }` 영역(`tint` 연한 채움 · `plain` 흰 바탕 · `dashed` 컨테이너 같은 경계 · `grey`), `nodes` 는 `{ id, title, sub, x, y, w, h, strong }` 상자(제목 + 작은 설명, `strong` 은 네이비 테두리), `edges` 는 `{ from, to, label, step, dashed, both, fromSide, toSide, fromAt, toAt, mid, via, at }` 직각 화살표 — `step` 은 네이비 원 번호, `both` 는 양쪽 화살촉, 변(`left` 등)은 생략하면 배치로 고르고 `via` 로 꺾이는 점을 직접 준다. 위치는 모두 (x, y) 기준 인치. `legend: true` 나 `{ solid, dashed, step }` 이면 아래에 범례 한 줄. 견본은 `examples/arch-diagram.js` |
 | `valueTiles(s, name, tiles, x, y, w, { h, column })` | 연한 타일 안 큰 숫자. `{ label, value, unit, badge }` — `badge` 는 라벨 앞 네이비 원 안 글자(예: x) |
 | `text` / `bullets` | 기본 글상자 |
 | `labelBox(s, name, text, x, y, w, h, { shape, fill, line, ... })` | 글자가 도형 안에 들어 있는 상자(가운데 정렬). 도형 위에 글상자를 겹치면 편집기에 따라 글자가 아래로 밀려 상자 밖으로 나가므로, 작은 상자에는 이것을 쓴다 |
@@ -157,11 +158,12 @@ LibreOffice 가 있으면 PDF 로 바꿔 보는 게 제일 정확하다. 없을 
 ```
 python tools/fit.py templates/interim-report.pptx       # 글상자보다 글이 긴 곳
 python tools/preview.py templates/interim-report.pptx   # preview/sheet-N.png — 겹침·빈 곳
+PREVIEW_DPI=144 python tools/preview.py ...              # 두 배 해상도
 ```
 
 둘 다 `python-pptx` 와 `Pillow` 가 필요하다. 글자 폭은 Pretendard 로 재고, 이
-머신에 없으면 나눔고딕으로 대신하므로 그때는 추정이다(`fit.py` 두 번째 인자로 글꼴
-파일을 직접 줄 수 있다). 미리보기는 세로 가운데 정렬을 무시하므로 최종 모습이 아니다.
+머신에 없으면 나눔고딕(없으면 Noto Sans CJK KR)으로 대신하므로 그때는 추정이다(`fit.py` 두 번째 인자로 글꼴
+파일을 직접 줄 수 있다). 미리보기는 세로선·화살촉·점선과 세로 가운데 정렬까지 그리지만 대략적인 그림이라 최종 모습은 아니다.
 
 ## 파일
 
@@ -170,7 +172,7 @@ template.js            createDeck — 레이아웃, 슬라이드, 컴포넌트, 
 apply-theme.js         저장 뒤 테마 색 · 한글 테마 글꼴 · +mj-ea 참조를 써 넣는다
 scripts/setup.js       발표자 정보를 묻고 presenter.json 에 쓴다
 presenter.example.json presenter.json 형식
-examples/              종류별 생성 코드 — 지금은 interim-report.js (중간 보고)
+examples/              종류별 생성 코드 — interim-report.js (중간 보고) · arch-diagram.js (구조도 견본)
 templates/             생성된 템플릿 pptx (발표자 칸은 자리 표시)
 outputs/<날짜>/         회의별 실제 보고 덱 · 사진 (git 무시)
 tools/                 fit.py · preview.py
