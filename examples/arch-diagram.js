@@ -34,7 +34,7 @@ d.archDiagram(s, "pipeline", {
     node("web", "Capture 페이지", "Start · 미리보기 · 재생", 0.17, 2.11, 3),
     node("upload", "업로드 API", "이어 올리기 · recording.created", 0.17, 2.11, 4),
 
-    node("dash", "대시보드 :4510", "로그인 · token.json (0600)", 3.1, 1.5, 0),
+    node("dash", "대시보드 :4510", "로그인 · 토큰 (0600)", 3.1, 1.5, 0),
     node("rigsync", "Rig 동기화", "rig.yaml · ports.yaml", 3.1, 1.5, 1),
     node("runtime", "Runtime", "capture_start · save", 3.1, 1.5, 2),
     node("queue", "업로드 큐", "uploads/ · tar", 3.1, 1.5, 4),
@@ -57,7 +57,7 @@ d.archDiagram(s, "pipeline", {
     { from: "web", to: "ws", step: 4, label: "capture.start" },
     { from: "runtime", to: "docker", step: 5 },
     { from: "docker", to: "worker", step: 6, label: "실행" },
-    { from: "rigsync", to: "arm", fromAt: 0.3, toAt: 0.3, label: "/rig (읽기 전용)" },
+    { from: "rigsync", to: "arm", fromAt: 0.3, toAt: 0.3, pos: 0.3, label: "/rig (읽기 전용)" },
     { from: "worker", to: "recorder", dashed: true, label: "명령" },
     { from: "arm", to: "recorder", fromSide: "left", fromAt: 0.75, toSide: "right", via: [[8.92, R[1] + NH * 0.75], [8.92, R[4] + NH / 2]], step: 7 },
     { from: "camera", to: "recorder", fromSide: "left", toSide: "right", via: [[8.92, R[3] + NH / 2], [8.92, R[4] + NH / 2]] },

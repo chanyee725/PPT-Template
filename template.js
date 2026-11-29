@@ -697,11 +697,12 @@ function createDeck({ title, header, theme, palette = "navy", presenter, usePres
   //           (white, grey border), "dashed" (a boundary such as a container),
   //           "grey"
   //   nodes:  [{ id, title, sub, x, y, w, h, strong }] -- strong: navy border
-  //   edges:  [{ from, to, label, step, dashed, both, fromSide, toSide, mid, via, at }]
+  //   edges:  [{ from, to, label, step, dashed, both, fromSide, toSide, fromAt, toAt, mid, via, at, pos }]
   //           sides are "left" "right" "top" "bottom" (picked from the layout
   //           when left out); `mid` moves the bend of a three-part route;
   //           `via` lists the corners [[x, y], ...] itself; `at` picks the
-  //           segment that carries the label (default the longest).
+  //           segment that carries the label (default the longest) and
+  //           `pos` how far along it the label sits (0 to 1, default 0.5).
   //   legend: true (or { solid, dashed, step } texts) draws a one-line key
   //           under the figure.
   // Lines are drawn level and as rotated level lines (no zero widths, no
@@ -796,14 +797,15 @@ function createDeck({ title, header, theme, palette = "navy", presenter, usePres
       const label = e.label || "";
       const lw = label ? textWidth(label, 9) + 0.12 : 0;
       const bw = e.step ? d + 0.05 : 0;
+      const f = e.pos === undefined ? 0.5 : e.pos;
       if (Math.abs(a.y - b.y) < 0.01) {
-        const cx = (a.x + b.x) / 2;
+        const cx = a.x + (b.x - a.x) * f;
         const left = cx - (bw + lw) / 2;
         const top = a.y - d - 0.03;
         if (e.step) badge(`${key}-step`, e.step, left, top);
         if (label) text(slide, `${key}-label`, label, { x: left + bw, y: top, w: lw, h: d, fontSize: 9, color: e.dashed ? C.accent3 : C.text1, valign: "middle" });
       } else {
-        const cy = (a.y + b.y) / 2;
+        const cy = a.y + (b.y - a.y) * f;
         if (e.step) badge(`${key}-step`, e.step, a.x + 0.06, cy - d / 2);
         if (label) text(slide, `${key}-label`, label, { x: a.x + 0.06 + bw, y: cy - d / 2, w: lw, h: d, fontSize: 9, color: e.dashed ? C.accent3 : C.text1, valign: "middle" });
       }
