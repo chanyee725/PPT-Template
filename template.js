@@ -830,6 +830,89 @@ function createDeck({ title, header, theme, palette = "navy", presenter, usePres
     }
   }
 
+  // Progress by feature rather than by week: one row per feature, a bar that
+  // points right across the stages it has passed, a dashed bar on to the
+  // stage it heads for next, and the goal they all run into on the right.
+  //   stages: ["설계", "구현", "연동", "검증"]
+  //   groups: [{ label, items: [{ title, sub, done, next, tag }] }]
+  //           done -- stages finished (may be fractional, 0 for none);
+  //           next -- stage count the dashed bar reaches; tag -- short text
+  //           after the bar (a date, "진행 예정")
+  //   goal:   { title, sub } -- the box on the right
+  // Bars are arrow-ended rectangles (homePlate) so the eye runs to the goal.
+  function roadmap(slide, name, { x = MX, y = 1.75, w = CW, stages, groups, goal, rowH = 0.46, legend = { done: "완료", next: "다음 단계" } } = {}) {
+    const groupW = 1.35;
+    const labelW = 2.75;
+    const goalW = goal ? 1.55 : 0;
+    const gap = 0.25;
+    const tx = x + groupW + labelW + 0.15;
+    const tw = w - groupW - labelW - 0.15 - (goal ? goalW + gap : 0);
+    const sw = tw / stages.length;
+    const headH = 0.4;
+    const rowsTop = y + headH;
+    const count = groups.reduce((n, g) => n + g.items.length, 0);
+    const bottom = rowsTop + count * rowH;
+    const barH = 0.24;
+
+    // stage headings and the columns behind the bars
+    stages.forEach((st, i) => {
+      if (i % 2 === 1) slide.addShape(pres.shapes.RECTANGLE, { objectName: `${name}-col-${i}`, x: tx + i * sw, y: rowsTop, w: sw, h: bottom - rowsTop, fill: { color: "F6F7F9" }, line: { type: "none" } });
+      text(slide, `${name}-stage-${i}`, st, { x: tx + i * sw, y, w: sw, h: headH - 0.06, fontSize: 11, bold: true, color: NAVY, align: "center", valign: "middle" });
+    });
+    slide.addShape(pres.shapes.LINE, { objectName: `${name}-head-line`, x, y: rowsTop, w: tx + tw - x, h: 0, line: { color: NAVY, width: 1.25 } });
+
+    let row = 0;
+    groups.forEach((g, gi) => {
+      const gy = rowsTop + row * rowH;
+      const gh = g.items.length * rowH;
+      labelBox(slide, `${name}-group-${gi}`, g.label, x, gy + 0.05, groupW - 0.15, gh - 0.1, { fill: TINT, line: null, radius: 0.06, fontSize: 12, bold: true, color: NAVY });
+      g.items.forEach((it, ii) => {
+        const ry = rowsTop + row * rowH;
+        const key = `${name}-${gi}-${ii}`;
+        const runs = [{ text: it.title, options: { bold: true, fontSize: 11.5, color: C.text1, breakLine: !!it.sub } }];
+        if (it.sub) runs.push({ text: it.sub, options: { fontSize: 9, color: C.accent3 } });
+        text(slide, `${key}-label`, runs, { x: x + groupW, y: ry, w: labelW, h: rowH, valign: "middle", lineSpacingMultiple: 0.95 });
+        const cy = ry + rowH / 2;
+        const doneW = Math.max(0, it.done || 0) * sw;
+        const nextW = Math.max(0, (it.next || 0) - (it.done || 0)) * sw;
+        if (doneW > 0) slide.addShape("homePlate", { objectName: `${key}-done`, x: tx + 0.04, y: cy - barH / 2, w: doneW - 0.08, h: barH, fill: { color: NAVY }, line: { type: "none" } });
+        if (nextW > 0) slide.addShape("homePlate", { objectName: `${key}-next`, x: tx + doneW + (doneW > 0 ? 0.02 : 0.04), y: cy - barH / 2, w: nextW - 0.06, h: barH, fill: { color: TINT }, line: { color: C.accent1, width: 1, dashType: "dash" } });
+        if (it.tag) {
+          // a date of finished work sits inside the solid bar; anything else follows the bars
+          const tw9 = textWidth(it.tag, 9) + 0.2;
+          if (doneW >= tw9 + 0.45 && !it.tagAfter) {
+            text(slide, `${key}-tag`, it.tag, { x: tx + doneW - tw9 - 0.3, y: cy - 0.12, w: tw9, h: 0.24, fontSize: 9, bold: true, color: C.background1, align: "right", valign: "middle" });
+          } else {
+            text(slide, `${key}-tag`, it.tag, { x: tx + doneW + nextW + 0.08, y: cy - 0.12, w: tw9, h: 0.24, fontSize: 9, color: C.accent3, valign: "middle" });
+          }
+        }
+        row++;
+        if (row < count) slide.addShape(pres.shapes.LINE, { objectName: `${key}-rule`, x: x + groupW, y: ry + rowH, w: tx + tw - x - groupW, h: 0, line: { color: C.accent6, width: 0.5 } });
+      });
+      if (gi < groups.length - 1) slide.addShape(pres.shapes.LINE, { objectName: `${name}-group-${gi}-rule`, x, y: gy + gh, w: tx + tw - x, h: 0, line: { color: C.accent2, width: 0.75 } });
+    });
+    slide.addShape(pres.shapes.LINE, { objectName: `${name}-foot-line`, x, y: bottom, w: tx + tw - x, h: 0, line: { color: C.accent2, width: 0.75 } });
+
+    if (goal) {
+      const gx = tx + tw + gap;
+      const runs = [{ text: goal.title, options: { bold: true, fontSize: 14, color: C.background1, breakLine: !!goal.sub } }];
+      if (goal.sub) runs.push({ text: goal.sub, options: { fontSize: 10.5, color: C.background2 } });
+      labelBox(slide, `${name}-goal`, runs, gx, rowsTop, goalW, bottom - rowsTop, { fill: NAVY, line: null, radius: 0.08, lineSpacingMultiple: 1.1 });
+      text(slide, `${name}-goal-head`, "목표", { x: gx, y, w: goalW, h: headH - 0.06, fontSize: 11, bold: true, color: NAVY, align: "center", valign: "middle" });
+    }
+
+    if (legend) {
+      const ly = bottom + 0.14;
+      let lx = tx + tw - 2.6;
+      slide.addShape("homePlate", { objectName: `${name}-key-done`, x: lx, y: ly + 0.04, w: 0.45, h: 0.18, fill: { color: NAVY }, line: { type: "none" } });
+      text(slide, `${name}-key-done-text`, legend.done, { x: lx + 0.55, y: ly, w: 0.7, h: 0.26, fontSize: 10, color: C.accent3, valign: "middle" });
+      lx += 1.3;
+      slide.addShape("homePlate", { objectName: `${name}-key-next`, x: lx, y: ly + 0.04, w: 0.45, h: 0.18, fill: { color: TINT }, line: { color: C.accent1, width: 1, dashType: "dash" } });
+      text(slide, `${name}-key-next-text`, legend.next, { x: lx + 0.55, y: ly, w: 0.8, h: 0.26, fontSize: 10, color: C.accent3, valign: "middle" });
+    }
+    return bottom;
+  }
+
   // Big numbers in pale tiles, side by side (or stacked with column: true).
   //   tiles: [{ label, value, unit, badge }] -- badge is a short mark (e.g. "x")
   //   in a navy circle before the label. Every piece is its own one-line
@@ -909,7 +992,7 @@ function createDeck({ title, header, theme, palette = "navy", presenter, usePres
   return {
     pres, C, W, H, MX, CW,
     cover, contents, divider, content, closing, ending, phaseOverview, phaseDetail,
-    text, bullets, vline, barLabel, tabBox, stat, pill, summary, caption, downArrow, rightArrow, phaseFlow, photo, video, flowArrow, labelBox, calendar, sequenceDiagram, archDiagram, valueTiles, barChart, table, high, strong,
+    text, bullets, vline, barLabel, tabBox, stat, pill, summary, caption, downArrow, rightArrow, phaseFlow, photo, video, flowArrow, labelBox, calendar, sequenceDiagram, archDiagram, roadmap, valueTiles, barChart, table, high, strong,
     save,
   };
 }
