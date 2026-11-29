@@ -705,18 +705,44 @@ function createDeck({ title, header, theme, palette = "navy", presenter, usePres
   //           `pos` how far along it the label sits (0 to 1, default 0.5).
   //   legend: true (or { solid, dashed, step } texts) draws a one-line key
   //           under the figure.
+  //   dark:   true draws it as a draw.io-style board: near-black canvas with a faint
+  //           grid, square boxes with thin light borders, white bold titles and
+  //           white arrows (canvas: false leaves the canvas out).
+  //   nodes may also be { items: [...] } -- a titled list box (title strip, items
+  //   under it) -- or { shape: "cylinder" } for storage.
   // Lines are drawn level and as rotated level lines (no zero widths, no
   // flips), each segment its own shape, so editors keep them where they are.
-  function archDiagram(slide, name, { x: ox = MX, y: oy = 2.0, groups = [], nodes = [], edges = [], legend = false } = {}) {
+  function archDiagram(slide, name, { x: ox = MX, y: oy = 2.0, groups = [], nodes = [], edges = [], legend = false, dark = false, canvas } = {}) {
     const box = {};
     const P = (px, py) => ({ x: ox + px, y: oy + py });
+    // dark: a draw.io-style board -- near-black canvas with a faint grid, thin light
+    // borders, white bold titles, white arrows. Light keeps the deck's theme colours.
+    const K = dark
+      ? { ink: "F2F2F2", muted: "A6A6A6", node: "141414", nodeLine: { color: "E6E6E6", width: 0.75 }, strongLine: { color: "FFFFFF", width: 1.5 },
+          group: { tint: "1A1A1A", plain: "121212", grey: "1E1E1E", dashed: "121212" }, groupLine: { color: "D0D0D0", width: 1 }, dashLine: { color: "D0D0D0", width: 1, dashType: "dash" },
+          title: "FFFFFF", edge: "E6E6E6", edgeDash: "9A9A9A", badge: "FFFFFF", badgeInk: "111111" }
+      : { ink: C.text1, muted: C.accent3, node: C.background1, nodeLine: { color: C.accent2, width: 0.75 }, strongLine: { color: NAVY, width: 1.25 },
+          group: { tint: TINT, plain: C.background1, grey: "F4F5F7", dashed: C.background1 }, groupLine: { color: C.accent2, width: 0.75 }, dashLine: { color: NAVY, width: 1, dashType: "dash" },
+          title: NAVY, edge: NAVY, edgeDash: C.accent3, badge: NAVY, badgeInk: C.background1 };
+
+    if (canvas ?? dark) {
+      const xs = [...groups, ...nodes].flatMap((b) => [b.x, b.x + b.w]);
+      const ys = [...groups, ...nodes].flatMap((b) => [b.y, b.y + b.h]);
+      const pad = 0.2;
+      const cx = ox + Math.min(...xs) - pad, cy = oy + Math.min(...ys) - pad;
+      const cw = Math.max(...xs) - Math.min(...xs) + 2 * pad, ch = Math.max(...ys) - Math.min(...ys) + 2 * pad + (legend ? 0.36 : 0);
+      slide.addShape(pres.shapes.RECTANGLE, { objectName: `${name}-canvas`, x: cx, y: cy, w: cw, h: ch, fill: { color: dark ? "161616" : "FAFBFC" }, line: { type: "none" } });
+      const step = 0.25;
+      for (let gx = step, k = 1; gx < cw - 0.01; gx += step, k++) vline(slide, `${name}-grid-v${k}`, cx + gx, cy, ch, { color: dark ? (k % 4 ? "222222" : "2C2C2C") : "EEF0F3", width: 0.5 });
+      for (let gy = step, k = 1; gy < ch - 0.01; gy += step, k++) slide.addShape(pres.shapes.LINE, { objectName: `${name}-grid-h${k}`, x: cx, y: cy + gy, w: cw, h: 0, line: { color: dark ? (k % 4 ? "222222" : "2C2C2C") : "EEF0F3", width: 0.5 } });
+    }
 
     groups.forEach((g, i) => {
       const tone = g.tone || "tint";
-      const fill = tone === "tint" ? TINT : tone === "grey" ? "F4F5F7" : C.background1;
-      const line = tone === "dashed" ? { color: NAVY, width: 1, dashType: "dash" } : { color: C.accent2, width: 0.75 };
-      slide.addShape(pres.shapes.ROUNDED_RECTANGLE, { objectName: `${name}-group-${i}`, x: ox + g.x, y: oy + g.y, w: g.w, h: g.h, rectRadius: 0.06, fill: { color: fill }, line });
-      if (g.label) text(slide, `${name}-group-${i}-label`, g.label, { x: ox + g.x + 0.14, y: oy + g.y + 0.08, w: g.w - 0.28, h: 0.24, fontSize: 10.5, bold: true, color: NAVY, valign: "middle" });
+      const fill = K.group[tone] || K.group.plain;
+      const line = tone === "dashed" ? K.dashLine : K.groupLine;
+      slide.addShape(dark ? pres.shapes.RECTANGLE : pres.shapes.ROUNDED_RECTANGLE, { objectName: `${name}-group-${i}`, x: ox + g.x, y: oy + g.y, w: g.w, h: g.h, rectRadius: dark ? undefined : 0.06, fill: { color: fill }, line });
+      if (g.label) text(slide, `${name}-group-${i}-label`, g.label, { x: ox + g.x + 0.12, y: oy + g.y + 0.07, w: g.w - 0.24, h: 0.26, fontSize: dark ? 12 : 10.5, bold: true, color: K.title, valign: "middle", align: g.center ? "center" : "left" });
     });
 
     nodes.forEach((n) => { box[n.id] = { x: ox + n.x, y: oy + n.y, w: n.w, h: n.h }; });
@@ -768,7 +794,7 @@ function createDeck({ title, header, theme, palette = "navy", presenter, usePres
     edges.forEach((e, i) => {
       const key = `${name}-edge-${i}`;
       const pts = route(e);
-      const look = e.dashed ? { color: C.accent3, width: 1, dashType: "dash" } : { color: NAVY, width: 1 };
+      const look = e.dashed ? { color: K.edgeDash, width: 1, dashType: "dash" } : { color: K.edge, width: 1 };
       for (let k = 0; k < pts.length - 1; k++) segment(`${key}-${k}`, pts[k], pts[k + 1], look, e.both && k === 0, k === pts.length - 2);
       if (!e.label && !e.step) return;
       let si = e.at;
@@ -784,10 +810,30 @@ function createDeck({ title, header, theme, palette = "navy", presenter, usePres
 
     nodes.forEach((n) => {
       const b = box[n.id];
-      const runs = [{ text: n.title, options: { bold: true, fontSize: n.size || 11, color: C.text1, breakLine: !!n.sub } }];
-      if (n.sub) runs.push({ text: n.sub, options: { fontSize: 9, color: C.accent3 } });
-      labelBox(slide, `${name}-node-${n.id}`, runs, b.x, b.y, b.w, b.h, {
-        fill: C.background1, line: n.strong ? { color: NAVY, width: 1.25 } : { color: C.accent2, width: 0.75 }, radius: 0.08, margin: [3, 3, 5, 0], lineSpacingMultiple: 0.95,
+      const line = n.strong ? K.strongLine : K.nodeLine;
+      const key = `${name}-node-${n.id}`;
+      if (n.items) {
+        // a titled list box: the title in a strip on top, the items under it
+        const hh = 0.26;
+        slide.addShape(pres.shapes.RECTANGLE, { objectName: key, x: b.x, y: b.y, w: b.w, h: b.h, fill: { color: K.node }, line });
+        slide.addShape(pres.shapes.LINE, { objectName: `${key}-rule`, x: b.x, y: b.y + hh, w: b.w, h: 0, line });
+        text(slide, `${key}-title`, n.title, { x: b.x, y: b.y, w: b.w, h: hh, fontSize: 9.5, bold: true, color: K.ink, align: "center", valign: "middle" });
+        slide.addText(n.items.map((t, i) => ({ text: t, options: { breakLine: i < n.items.length - 1 } })), {
+          objectName: `${key}-items`, isTextBox: true, x: b.x + 0.05, y: b.y + hh + 0.06, w: b.w - 0.1, h: b.h - hh - 0.12, margin: 0,
+          fontSize: n.size || 9.5, bold: true, color: K.ink, align: n.align || "center", valign: "middle", lineSpacingMultiple: 1.05,
+        });
+        return;
+      }
+      const runs = [{ text: n.title, options: { bold: true, fontSize: n.size || 11, color: K.ink, breakLine: !!n.sub } }];
+      if (n.sub) runs.push({ text: n.sub, options: { fontSize: 9, color: K.muted } });
+      if (n.shape === "cylinder") {
+        // storage: a drum, its text in the body below the lid
+        slide.addShape(pres.shapes.CAN, { objectName: key, x: b.x, y: b.y, w: b.w, h: b.h, fill: { color: K.node }, line, adjustPoint: 0.18 });
+        text(slide, `${key}-text`, runs, { x: b.x, y: b.y + b.h * 0.3, w: b.w, h: b.h * 0.62, align: "center", valign: "middle", lineSpacingMultiple: 0.95 });
+        return;
+      }
+      labelBox(slide, key, runs, b.x, b.y, b.w, b.h, {
+        shape: dark ? "rect" : "roundRect", fill: K.node, line, radius: 0.08, margin: [3, 3, 5, 0], lineSpacingMultiple: 0.95,
       });
     });
 
@@ -803,15 +849,15 @@ function createDeck({ title, header, theme, palette = "navy", presenter, usePres
         const left = cx - (bw + lw) / 2;
         const top = a.y - d - 0.03;
         if (e.step) badge(`${key}-step`, e.step, left, top);
-        if (label) text(slide, `${key}-label`, label, { x: left + bw, y: top, w: lw, h: d, fontSize: 9, color: e.dashed ? C.accent3 : C.text1, valign: "middle" });
+        if (label) text(slide, `${key}-label`, label, { x: left + bw, y: top, w: lw, h: d, fontSize: 9, bold: dark, color: e.dashed ? K.muted : K.ink, valign: "middle" });
       } else {
         const cy = a.y + (b.y - a.y) * f;
         if (e.step) badge(`${key}-step`, e.step, a.x + 0.06, cy - d / 2);
-        if (label) text(slide, `${key}-label`, label, { x: a.x + 0.06 + bw, y: cy - d / 2, w: lw, h: d, fontSize: 9, color: e.dashed ? C.accent3 : C.text1, valign: "middle" });
+        if (label) text(slide, `${key}-label`, label, { x: a.x + 0.06 + bw, y: cy - d / 2, w: lw, h: d, fontSize: 9, bold: dark, color: e.dashed ? K.muted : K.ink, valign: "middle" });
       }
     });
     function badge(key, n, bx, by) {
-      labelBox(slide, key, String(n), bx, by, d, d, { shape: "ellipse", fill: NAVY, line: null, fontSize: 9, bold: true, color: C.background1, margin: [0, 0, 2, 0] });
+      labelBox(slide, key, String(n), bx, by, d, d, { shape: "ellipse", fill: K.badge, line: null, fontSize: 9, bold: true, color: K.badgeInk, margin: [0, 0, 2, 0] });
     }
 
     if (legend) {
@@ -819,14 +865,14 @@ function createDeck({ title, header, theme, palette = "navy", presenter, usePres
       const bottom = Math.max(...groups.map((g) => oy + g.y + g.h), ...nodes.map((n) => oy + n.y + n.h));
       const ly = bottom + 0.12;
       let lx = ox;
-      slide.addShape(pres.shapes.LINE, { objectName: `${name}-key-solid`, x: lx, y: ly + 0.12, w: 0.4, h: 0, line: { color: NAVY, width: 1, endArrowType: "triangle" } });
-      text(slide, `${name}-key-solid-text`, key.solid, { x: lx + 0.48, y: ly, w: 1.0, h: 0.24, fontSize: 9, color: C.accent3, valign: "middle" });
+      slide.addShape(pres.shapes.LINE, { objectName: `${name}-key-solid`, x: lx, y: ly + 0.12, w: 0.4, h: 0, line: { color: K.edge, width: 1, endArrowType: "triangle" } });
+      text(slide, `${name}-key-solid-text`, key.solid, { x: lx + 0.48, y: ly, w: 1.0, h: 0.24, fontSize: 9, color: K.muted, valign: "middle" });
       lx += 1.6;
-      slide.addShape(pres.shapes.LINE, { objectName: `${name}-key-dash`, x: lx, y: ly + 0.12, w: 0.4, h: 0, line: { color: C.accent3, width: 1, dashType: "dash", endArrowType: "triangle" } });
-      text(slide, `${name}-key-dash-text`, key.dashed, { x: lx + 0.48, y: ly, w: textWidth(key.dashed, 9) + 0.2, h: 0.24, fontSize: 9, color: C.accent3, valign: "middle" });
+      slide.addShape(pres.shapes.LINE, { objectName: `${name}-key-dash`, x: lx, y: ly + 0.12, w: 0.4, h: 0, line: { color: K.edgeDash, width: 1, dashType: "dash", endArrowType: "triangle" } });
+      text(slide, `${name}-key-dash-text`, key.dashed, { x: lx + 0.48, y: ly, w: textWidth(key.dashed, 9) + 0.2, h: 0.24, fontSize: 9, color: K.muted, valign: "middle" });
       lx += 0.48 + textWidth(key.dashed, 9) + 0.5;
       badge(`${name}-key-step`, 1, lx, ly + 0.01);
-      text(slide, `${name}-key-step-text`, key.step, { x: lx + d + 0.08, y: ly, w: 1.0, h: 0.24, fontSize: 9, color: C.accent3, valign: "middle" });
+      text(slide, `${name}-key-step-text`, key.step, { x: lx + d + 0.08, y: ly, w: 1.0, h: 0.24, fontSize: 9, color: K.muted, valign: "middle" });
     }
   }
 

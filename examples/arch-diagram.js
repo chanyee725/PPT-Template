@@ -21,6 +21,7 @@ const node = (id, title, sub, x, w, row, extra = {}) => ({ id, title, sub, x, y:
 
 d.archDiagram(s, "pipeline", {
   x: MX, y: 1.95,
+  dark: true,
   groups: [
     { label: "Sim Studio · 서버", x: 0, y: 0, w: 2.45, h: 4.35, tone: "tint" },
     { label: "Sim Client · 호스트 (Ubuntu PC)", x: 2.95, y: 0, w: 3.75, h: 4.35, tone: "plain" },
@@ -70,6 +71,6 @@ d.archDiagram(s, "pipeline", {
   ],
   legend: { solid: "명령 · 데이터", dashed: "기존 경로 · 제어", step: "진행 순서" },
 });
-d.caption(s, "pipeline-caption", "Figure 1. SO-101 녹화 파이프라인 — Rig별 Docker 컨테이너와 Sim Studio 연결", MX, 6.78, 9);
+d.caption(s, "pipeline-caption", "Figure 1. SO-101 녹화 파이프라인 — Rig별 Docker 컨테이너와 Sim Studio 연결", MX, 6.93, 9);
 
 d.save(out).then((f) => console.log(f));
