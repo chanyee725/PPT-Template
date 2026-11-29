@@ -913,6 +913,102 @@ function createDeck({ title, header, theme, palette = "navy", presenter, usePres
     return bottom;
   }
 
+  // A day-by-day schedule: one row per task on a date axis, weekends shaded,
+  // a thin line per day, the Monday of each week dated underneath and the week
+  // names on top. A row carries up to two bars -- what was done (solid, upper)
+  // and what is planned (lighter, lower); with only one it sits in the middle.
+  //   start, end: "YYYY-MM-DD" (inclusive)
+  //   weeks:  [{ from: "YYYY-MM-DD", label: "12월 1주차" }] -- names over the axis
+  //   groups: [{ label, items: [{ title, done: [from, to], plan: [from, to] }] }]
+  //   holidays: ["YYYY-MM-DD"]; marker: { date, label } -- a dashed line (e.g. the
+  //           report day) with its label just above the week names
+  //   legend: { done, plan } texts, false for none
+  function gantt(slide, name, { x = MX, y = 1.75, w = CW, start, end, weeks = [], groups, holidays = [], marker, rowH = 0.4, legend = { done: "실적", plan: "계획" } } = {}) {
+    const DAY = 86400000;
+    const t = (s) => Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10));
+    const t0 = t(start);
+    const days = Math.round((t(end) - t0) / DAY) + 1;
+    const groupW = 1.15;
+    const labelW = 2.45;
+    const tx = x + groupW + labelW;
+    const tw = w - groupW - labelW;
+    const dw = tw / days;
+    const dx = (s) => tx + ((t(s) - t0) / DAY) * dw;
+    const weekH = 0.32;
+    const rowsTop = y + weekH;
+    const count = groups.reduce((n, g) => n + g.items.length, 0);
+    const bottom = rowsTop + count * rowH;
+    const off = new Set(holidays);
+    const HOLIDAY = "FBE5E2";
+
+    // columns: weekends grey, holidays pale red, a hairline per day
+    for (let i = 0; i < days; i++) {
+      const day = new Date(t0 + i * DAY);
+      const iso = day.toISOString().slice(0, 10);
+      const wd = day.getUTCDay();
+      const cx = tx + i * dw;
+      if (off.has(iso) || wd === 0 || wd === 6) {
+        slide.addShape(pres.shapes.RECTANGLE, { objectName: `${name}-off-${i}`, x: cx, y: rowsTop, w: dw, h: bottom - rowsTop, fill: { color: off.has(iso) ? HOLIDAY : "F1F2F5" }, line: { type: "none" } });
+      }
+      if (i > 0) vline(slide, `${name}-day-${i}`, cx, rowsTop, bottom - rowsTop, { color: wd === 1 ? C.accent2 : "E9EBEF", width: wd === 1 ? 0.75 : 0.5 });
+      if (wd === 1) {
+        const label = `${day.getUTCMonth() + 1}/${day.getUTCDate()}(월)`;
+        text(slide, `${name}-date-${i}`, label, { x: cx - 0.5, y: bottom + 0.06, w: 1.0, h: 0.24, fontSize: 9, color: C.accent3, align: "center", valign: "middle" });
+      }
+      if (off.has(iso)) text(slide, `${name}-holiday-${i}`, "휴일", { x: cx - 0.2, y: rowsTop + 0.04, w: dw + 0.4, h: 0.2, fontSize: 8, bold: true, color: C.accent5, align: "center", valign: "middle" });
+    }
+
+    // week names over the axis
+    weeks.forEach((wk, i) => {
+      const a = dx(wk.from);
+      const b = i < weeks.length - 1 ? dx(weeks[i + 1].from) : tx + tw;
+      labelBox(slide, `${name}-week-${i}`, wk.label, a + 0.02, y, b - a - 0.04, weekH - 0.06, { shape: "rect", fill: i % 2 ? TINT : "E4E9F2", line: null, fontSize: 10, bold: true, color: NAVY, margin: [0, 0, 3, 0] });
+    });
+    slide.addShape(pres.shapes.LINE, { objectName: `${name}-head-line`, x, y: rowsTop, w, h: 0, line: { color: NAVY, width: 1.25 } });
+
+    const span = (r) => { const a = dx(r[0]); return { x: a, w: dx(r[1]) + dw - a }; };
+    let row = 0;
+    groups.forEach((g, gi) => {
+      const gy = rowsTop + row * rowH;
+      const gh = g.items.length * rowH;
+      labelBox(slide, `${name}-group-${gi}`, g.label, x, gy + 0.05, groupW - 0.12, gh - 0.1, { fill: TINT, line: null, radius: 0.06, fontSize: 11.5, bold: true, color: NAVY });
+      g.items.forEach((it, ii) => {
+        const ry = rowsTop + row * rowH;
+        const key = `${name}-${gi}-${ii}`;
+        text(slide, `${key}-label`, it.title, { x: x + groupW, y: ry, w: labelW - 0.1, h: rowH, fontSize: 11, color: C.text1, valign: "middle" });
+        const both = it.done && it.plan;
+        const bh = both ? rowH * 0.3 : rowH * 0.42;
+        const cy = ry + rowH / 2;
+        if (it.done) { const s = span(it.done); slide.addShape(pres.shapes.RECTANGLE, { objectName: `${key}-done`, x: s.x, y: both ? cy - bh - 0.01 : cy - bh / 2, w: s.w, h: bh, fill: { color: NAVY }, line: { type: "none" } }); }
+        if (it.plan) { const s = span(it.plan); slide.addShape(pres.shapes.RECTANGLE, { objectName: `${key}-plan`, x: s.x, y: both ? cy + 0.01 : cy - bh / 2, w: s.w, h: bh, fill: { color: C.accent2 }, line: { type: "none" } }); }
+        row++;
+        if (row < count) slide.addShape(pres.shapes.LINE, { objectName: `${key}-rule`, x: x + groupW, y: ry + rowH, w: w - groupW, h: 0, line: { color: "E9EBEF", width: 0.5 } });
+      });
+      if (gi < groups.length - 1) slide.addShape(pres.shapes.LINE, { objectName: `${name}-group-${gi}-rule`, x, y: gy + gh, w, h: 0, line: { color: C.accent2, width: 0.75 } });
+    });
+    slide.addShape(pres.shapes.LINE, { objectName: `${name}-foot-line`, x, y: bottom, w, h: 0, line: { color: C.accent2, width: 0.75 } });
+
+    if (marker) {
+      const mx = dx(marker.date);
+      vline(slide, `${name}-marker`, mx, y - 0.06, bottom - y + 0.06, { color: C.accent5, width: 1.25, dashType: "dash" });
+      if (marker.label) labelBox(slide, `${name}-marker-label`, marker.label, mx - 0.55, y - 0.28, 1.1, 0.22, { fill: C.accent5, line: null, radius: 0.1, fontSize: 8.5, bold: true, color: C.background1, margin: [0, 0, 2, 0] });
+    }
+
+    if (legend) {
+      const keys = [[legend.done, NAVY], [legend.plan, C.accent2]];
+      if (holidays.length) keys.push(["휴일", HOLIDAY]);
+      const kw = 1.05;
+      let lx = x + w / 2 - (keys.length * kw) / 2;
+      const ly = bottom + 0.38;
+      keys.forEach(([label, color], i) => {
+        slide.addShape(pres.shapes.RECTANGLE, { objectName: `${name}-key-${i}`, x: lx, y: ly + 0.07, w: 0.28, h: 0.12, fill: { color }, line: { type: "none" } });
+        text(slide, `${name}-key-${i}-text`, label, { x: lx + 0.36, y: ly, w: kw - 0.4, h: 0.26, fontSize: 9.5, color: C.accent3, valign: "middle" });
+        lx += kw;
+      });
+    }
+    return bottom;
+  }
+
   // Big numbers in pale tiles, side by side (or stacked with column: true).
   //   tiles: [{ label, value, unit, badge }] -- badge is a short mark (e.g. "x")
   //   in a navy circle before the label. Every piece is its own one-line
@@ -992,7 +1088,7 @@ function createDeck({ title, header, theme, palette = "navy", presenter, usePres
   return {
     pres, C, W, H, MX, CW,
     cover, contents, divider, content, closing, ending, phaseOverview, phaseDetail,
-    text, bullets, vline, barLabel, tabBox, stat, pill, summary, caption, downArrow, rightArrow, phaseFlow, photo, video, flowArrow, labelBox, calendar, sequenceDiagram, archDiagram, roadmap, valueTiles, barChart, table, high, strong,
+    text, bullets, vline, barLabel, tabBox, stat, pill, summary, caption, downArrow, rightArrow, phaseFlow, photo, video, flowArrow, labelBox, calendar, sequenceDiagram, archDiagram, roadmap, gantt, valueTiles, barChart, table, high, strong,
     save,
   };
 }
