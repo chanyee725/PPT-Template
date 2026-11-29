@@ -915,8 +915,8 @@ function createDeck({ title, header, theme, palette = "navy", presenter, usePres
 
   // A day-by-day schedule: one row per task on a date axis, weekends shaded,
   // a thin line per day, the Monday of each week dated underneath and the week
-  // names on top. A row carries up to two bars -- what was done (solid, upper)
-  // and what is planned (lighter, lower); with only one it sits in the middle.
+  // names on top. A row carries what was done and what is planned, both on the
+  // row's middle line at the same height, so done work runs on into the plan.
   //   start, end: "YYYY-MM-DD" (inclusive)
   //   perWeek: n -- instead of days, n equal cells per week and no weekends;
   //           start/end are not needed and a range is [[week, cell], [week, cell]]
@@ -1002,11 +1002,11 @@ function createDeck({ title, header, theme, palette = "navy", presenter, usePres
         // a one-line box on the row's middle: editors that set Hangul with a taller
         // line than PowerPoint then still keep the label level with its bars
         text(slide, `${key}-label`, it.title, { x: x + groupW, y: ry + rowH / 2 - 0.13, w: labelW - 0.1, h: 0.26, fontSize: 11, color: C.text1, valign: "middle", fit: "none", wrap: false });
-        const both = it.done && it.plan;
-        const bh = both ? rowH * 0.3 : rowH * 0.42;
-        const cy = ry + rowH / 2;
-        if (it.done) { const s = span(it.done); slide.addShape(pres.shapes.RECTANGLE, { objectName: `${key}-done`, x: s.x, y: both ? cy - bh - 0.01 : cy - bh / 2, w: s.w, h: bh, fill: { color: DONE }, line: { type: "none" } }); }
-        if (it.plan) { const s = span(it.plan); slide.addShape(pres.shapes.RECTANGLE, { objectName: `${key}-plan`, x: s.x, y: both ? cy + 0.01 : cy - bh / 2, w: s.w, h: bh, fill: { color: PLAN }, line: { type: "none" } }); }
+        // one bar height and one line for every row: what was done runs straight on into what is planned
+        const bh = rowH * 0.42;
+        const by = ry + rowH / 2 - bh / 2;
+        if (it.done) { const s = span(it.done); slide.addShape(pres.shapes.RECTANGLE, { objectName: `${key}-done`, x: s.x, y: by, w: s.w, h: bh, fill: { color: DONE }, line: { type: "none" } }); }
+        if (it.plan) { const s = span(it.plan); slide.addShape(pres.shapes.RECTANGLE, { objectName: `${key}-plan`, x: s.x, y: by, w: s.w, h: bh, fill: { color: PLAN }, line: { type: "none" } }); }
         row++;
         if (row < count) slide.addShape(pres.shapes.LINE, { objectName: `${key}-rule`, x: x + groupW, y: ry + rowH, w: w - groupW, h: 0, line: { color: "E9EBEF", width: 0.5 } });
       });
