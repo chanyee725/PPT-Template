@@ -985,7 +985,8 @@ function createDeck({ title, header, theme, palette = "navy", presenter, usePres
     weeks.forEach((wk, i) => {
       const a = perWeek ? tx + i * perWeek * dw : dx(wk.from);
       const b = i < weeks.length - 1 ? (perWeek ? tx + (i + 1) * perWeek * dw : dx(weeks[i + 1].from)) : tx + tw;
-      labelBox(slide, `${name}-week-${i}`, wk.label, a + 0.02, y, b - a - 0.04, weekH - 0.06, { shape: "rect", fill: i % 2 ? TINT : "E4E9F2", line: null, fontSize: 10, bold: true, color: NAVY, margin: [0, 0, 3, 0] });
+      slide.addShape(pres.shapes.RECTANGLE, { objectName: `${name}-week-${i}`, x: a + 0.02, y, w: b - a - 0.04, h: weekH - 0.06, fill: { color: i % 2 ? TINT : "E4E9F2" }, line: { type: "none" } });
+      text(slide, `${name}-week-${i}-text`, wk.label, { x: a + 0.02, y: y + (weekH - 0.06) / 2 - 0.11, w: b - a - 0.04, h: 0.22, fontSize: 10, bold: true, color: NAVY, align: "center", valign: "middle", wrap: false });
     });
     slide.addShape(pres.shapes.LINE, { objectName: `${name}-head-line`, x, y: rowsTop, w, h: 0, line: { color: NAVY, width: 1.25 } });
 
@@ -998,7 +999,9 @@ function createDeck({ title, header, theme, palette = "navy", presenter, usePres
       g.items.forEach((it, ii) => {
         const ry = rowsTop + row * rowH;
         const key = `${name}-${gi}-${ii}`;
-        text(slide, `${key}-label`, it.title, { x: x + groupW, y: ry, w: labelW - 0.1, h: rowH, fontSize: 11, color: C.text1, valign: "middle" });
+        // a one-line box on the row's middle: editors that set Hangul with a taller
+        // line than PowerPoint then still keep the label level with its bars
+        text(slide, `${key}-label`, it.title, { x: x + groupW, y: ry + rowH / 2 - 0.13, w: labelW - 0.1, h: 0.26, fontSize: 11, color: C.text1, valign: "middle", fit: "none", wrap: false });
         const both = it.done && it.plan;
         const bh = both ? rowH * 0.3 : rowH * 0.42;
         const cy = ry + rowH / 2;
