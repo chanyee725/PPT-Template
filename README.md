@@ -10,7 +10,7 @@
 표지 → 프로젝트 개요(사진 + 데이터 표) → 구성 요소(큰 사진 + 작은 사진 둘) →
 Project FlowChart → 단계별 상세(사진 한 장 · 화면 캡처 · 사진 셋을 단계로 · 달력 ·
 글만) → 전체 시퀀스(시퀀스 다이어그램) → 비교 한 쌍(사진 → 사진) → 핵심 수치
-(사진 + 숫자 타일) → 실행 영상 → 향후 일정 → 검은 마지막 장.
+(사진 + 숫자 타일) → 실행 영상 → 향후 일정 (검은 마지막 장 없음).
 
 흰 바탕에 하단 네이비 띠, Pretendard.
 
@@ -102,6 +102,8 @@ d.phaseDetail(1, { title: "로봇 셋업 — 툴 오프셋", ... });   // 같은
 | `summary(s, name, x, y, w, h, label, items)` | 검은 라벨 블록 + 회색 박스, 2개 이상이면 ①②③ |
 | `barLabel(s, name, label, x, y, w)` | `| 소제목` |
 | `table(s, name, header, rows, x, y, w, colW, { rowH, headH, fontSize, align })` | 위쪽 네이비 선 · 연한 머리 줄(본문 줄보다 낮게) · 가는 줄 구분. `align` 은 열마다 정렬(머리 줄도 같이), 기본은 첫 열만 가운데. 셀은 문자열이나 `high()` / `strong()` |
+| `paperTable(s, name, header, rows, x, y, w, colW, { rowH, headH, fontSize, align, highlightRows, groupAfter })` | 논문(booktabs) 스타일 표 — 위·아래 굵은 선, 헤더 아래 중간선, `highlightRows` 강조 채움, `groupAfter` 그룹 구분선 |
+| `callout(s, name, x, y, w, h, title, items)` | 왼쪽 굵은 세로 강조 띠 + 연한 배경의 논문형 핵심 요약 박스 (검은 Summary 블록 대신 사용) |
 | `barChart(s, name, series, x, y, w, h, extra)` | 묶은 세로 막대, 시리즈 2개면 회색/네이비 |
 | `caption(s, name, text, x, y, w)` | `Figure 1. ...` / `Table 1. ...` |
 | `downArrow` / `rightArrow` | 흐름 화살표 |
@@ -128,6 +130,7 @@ d.phaseDetail(1, { title: "로봇 셋업 — 툴 오프셋", ... });   // 같은
 | `softBlue` | `#4A6BD1` | 밝은 파랑 |
 | `slate` | `#4F6F96` | 회색 섞인 파랑 |
 | `teal` | `#2F8291` | 청록 |
+| `forest` | `#1B4D3E` | 논문형 딥 포레스트 그린 |
 
 한 칸만 바꾸려면 `theme.colors` 로 덮어쓴다.
 

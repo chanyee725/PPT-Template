@@ -188,6 +188,6 @@ d.phaseDetail(4, {
   ], { current: 2 });
 }
 
-d.ending();
+// 끝 — 검은 마지막 장 없이 향후 일정으로 마무리한다.
 
 d.save(out).then((f) => console.log("wrote", f));

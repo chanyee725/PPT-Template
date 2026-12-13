@@ -18,6 +18,8 @@ const PALETTES = {
   teal: { dk2: "2F8291", accent1: "4BA0AE", lt2: "EDF5F6", accent2: "A6CBD1", accent6: "DDEBED" },
   // Deep navy. The default.
   navy: { dk2: "012D6A", accent1: "1F4E94", lt2: "EEF2F8", accent2: "8A9BB8", accent6: "D9DEE7" },
+  // Academic paper forest green — clean, restrained, pairs well with botanical/green diagrams.
+  forest: { dk2: "1B4D3E", accent1: "2D6A4F", lt2: "EFF6F2", accent2: "8FB3A3", accent6: "D7E5DE" },
 };
 
 const BASE_COLORS = {
@@ -92,6 +94,14 @@ function createDeck({ title, header, theme, palette = "navy", presenter, usePres
   const NAVY = C.text2;
   const TINT = C.background2;
   let section = null;
+  let slideNo = 0;
+
+  // Plain borderless text page number (no master <#> placeholder box in LibreOffice/PowerPoint).
+  function addPageNum(slide) {
+    text(slide, "page-num", String(slideNo), {
+      x: W - 1.15, y: 6.92, w: 0.55, h: 0.24, fontSize: 10, color: C.accent3, align: "right", valign: "middle",
+    });
+  }
 
   // ---------- layouts ----------
   pres.defineSlideMaster({
@@ -132,9 +142,8 @@ function createDeck({ title, header, theme, palette = "navy", presenter, usePres
     objects: [
       { text: { text: runningHeader, options: { x: W - 6.6, y: 0.38, w: 6.0, h: 0.35, fontFace: HEAD, fontSize: 11, bold: true, color: NAVY, align: "right", margin: 0 } } },
       { rect: { x: 0, y: 7.28, w: W, h: 0.22, fill: { color: NAVY }, line: { type: "none" } } },
-      { placeholder: { options: { name: "title", type: "title", align: "left", x: MX, y: 0.3, w: 6.5, h: 0.55, fontFace: HEAD, fontSize: 24, bold: true, color: C.text1, valign: "middle", margin: 0 }, text: "" } },
+      { placeholder: { options: { name: "title", type: "title", align: "left", x: MX, y: 0.3, w: 8.5, h: 0.55, fontFace: HEAD, fontSize: 24, bold: true, color: C.text1, valign: "middle", margin: 0 }, text: "" } },
     ],
-    slideNumber: { x: W - 0.95, y: 6.82, w: 0.35, h: 0.28, fontSize: 10, color: C.accent3, align: "center" },
   });
 
   // Same frame as CONTENT with neither title nor running header: the slide
@@ -145,7 +154,6 @@ function createDeck({ title, header, theme, palette = "navy", presenter, usePres
     objects: [
       { rect: { x: 0, y: 7.28, w: W, h: 0.22, fill: { color: NAVY }, line: { type: "none" } } },
     ],
-    slideNumber: { x: W - 0.95, y: 6.82, w: 0.35, h: 0.28, fontSize: 10, color: C.accent3, align: "center" },
   });
 
   pres.defineSlideMaster({
@@ -184,6 +192,7 @@ function createDeck({ title, header, theme, palette = "navy", presenter, usePres
   // bottom-right, on the same baseline as the name.
   function cover({ title, subtitle, date, org = who.org, name = who.who }) {
     startSection("표지");
+    slideNo++;
     const s = pres.addSlide({ masterName: "COVER", sectionTitle: section });
     // A little air between the two title lines.
     s.addText(title, { placeholder: "title", align: "left", lineSpacingMultiple: 1.1 });
@@ -197,6 +206,7 @@ function createDeck({ title, header, theme, palette = "navy", presenter, usePres
   // sections: [{ title, items: [] }], up to three columns
   function contents(sections, heading = "목차") {
     startSection(heading);
+    slideNo++;
     const s = pres.addSlide({ masterName: "CONTENTS", sectionTitle: section });
     s.addText(heading, { placeholder: "title", align: "left" });
     const colW = 3.5;
@@ -213,6 +223,7 @@ function createDeck({ title, header, theme, palette = "navy", presenter, usePres
   // Starts a section; content slides after it belong to it.
   function divider(num, title, items = []) {
     startSection(`${num} ${title}`);
+    slideNo++;
     const s = pres.addSlide({ masterName: "DIVIDER", sectionTitle: section });
     s.addText(num, { placeholder: "num" });
     s.addText(title, { placeholder: "title", align: "left" });
@@ -224,14 +235,17 @@ function createDeck({ title, header, theme, palette = "navy", presenter, usePres
   function content(title, { lead, section: name } = {}) {
     if (name) startSection(name);
     else if (!section) startSection("본문");
+    slideNo++;
     const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: section });
     s.addText(title, { placeholder: "title", align: "left" });
     if (lead) text(s, "lead", lead, { x: MX, y: 1.0, w: CW, h: 0.7, fontSize: 13.5, lineSpacingMultiple: 1.2 });
+    addPageNum(s);
     return s;
   }
 
   function closing({ title = "감사합니다", subtitle, org = who.org, name = who.who, contact = who.contact } = {}) {
     startSection("마무리");
+    slideNo++;
     const s = pres.addSlide({ masterName: "CLOSING", sectionTitle: section });
     s.addText(title, { placeholder: "title", align: "left" });
     if (subtitle) text(s, "close-sub", subtitle, { x: 1.2, y: 2.65, w: 9, h: 0.45, fontSize: 16, color: C.background2 });
@@ -386,23 +400,26 @@ function createDeck({ title, header, theme, palette = "navy", presenter, usePres
   function phaseOverview(title, phases, { current = 1, remember = true } = {}) {
     if (remember || !plan) plan = { phases, current };
     startSection(title);
+    slideNo++;
     const s = pres.addSlide({ masterName: "FEATURE", sectionTitle: section });
     text(s, "header", title, { x: W - 6.6, y: 0.38, w: 6.0, h: 0.35, fontFace: HEAD, fontSize: 11, bold: true, color: NAVY, align: "right", valign: "middle" });
     phaseFlow(s, "phases", phases, { current });
+    addPageNum(s);
     return s;
   }
 
-  // Width and height in pixels of a PNG or JPEG (EXIF rotation is ignored).
+  // Width and height in pixels of a PNG, JPEG, or GIF (EXIF rotation is ignored).
   function imageSize(file) {
     const b = fs.readFileSync(file);
     if (b.readUInt32BE(0) === 0x89504e47) return { w: b.readUInt32BE(16), h: b.readUInt32BE(20) };
+    if (b.slice(0, 4).toString("ascii") === "GIF8") return { w: b.readUInt16LE(6), h: b.readUInt16LE(8) };
     if (b[0] === 0xff && b[1] === 0xd8) {
       for (let i = 2; i + 9 < b.length && b[i] === 0xff; i += 2 + b.readUInt16BE(i + 2)) {
         const m = b[i + 1];
         if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) return { w: b.readUInt16BE(i + 7), h: b.readUInt16BE(i + 5) };
       }
     }
-    throw new Error(`${file}: only PNG and JPEG are supported`);
+    throw new Error(`${file}: only PNG, JPEG and GIF are supported`);
   }
 
   // A photo fitted inside the box, centred across and top-aligned (no frame:
@@ -734,8 +751,8 @@ function createDeck({ title, header, theme, palette = "navy", presenter, usePres
           group: { tint: "1A1A1A", plain: "121212", grey: "1E1E1E", dashed: "121212", sub: "161616" }, groupLine: { color: "D0D0D0", width: 1 }, subLine: { color: "8C8C8C", width: 0.75 }, dashLine: { color: "D0D0D0", width: 1, dashType: "dash" },
           title: "FFFFFF", edge: "E6E6E6", edgeDash: "9A9A9A", badge: "FFFFFF", badgeInk: "111111", strip: "222222", base: "141414" }
       : board
-      ? { ink: "1A1A1A", muted: "6B7280", node: "FFFFFF", nodeLine: { color: "3A3A3A", width: 0.75 }, strongLine: { color: NAVY, width: 1.5 },
-          group: { tint: "F6F7F9", plain: "FFFFFF", grey: "EFF1F4", dashed: "FFFFFF", sub: "FFFFFF" }, groupLine: { color: "2B2B2B", width: 1 }, subLine: { color: "8C8C8C", width: 0.75 }, dashLine: { color: "5A5A5A", width: 1, dashType: "dash" },
+      ? { ink: "1A1A1A", muted: "6B7280", node: "FFFFFF", nodeLine: { color: "6B7280", width: 0.5 }, strongLine: { color: NAVY, width: 1 },
+          group: { tint: "F6F7F9", plain: "FFFFFF", grey: "EFF1F4", dashed: "FFFFFF", sub: "FFFFFF" }, groupLine: { color: "B4BAC4", width: 0.75 }, subLine: { color: "C9CED6", width: 0.75 }, dashLine: { color: "9AA1AB", width: 0.75, dashType: "dash" },
           title: "111111", edge: "333333", edgeDash: "8A8A8A", badge: NAVY, badgeInk: C.background1, strip: "F1F2F4", base: "FFFFFF" }
       : { ink: C.text1, muted: C.accent3, node: C.background1, nodeLine: { color: C.accent2, width: 0.75 }, strongLine: { color: NAVY, width: 1.25 },
           group: { tint: TINT, plain: C.background1, grey: "F4F5F7", dashed: C.background1, sub: C.background1 }, groupLine: { color: C.accent2, width: 0.75 }, subLine: { color: C.accent2, width: 0.75 }, dashLine: { color: NAVY, width: 1, dashType: "dash" },
@@ -777,7 +794,7 @@ function createDeck({ title, header, theme, palette = "navy", presenter, usePres
       const gx = ox + g.x, gy = oy + g.y;
       let line = tone === "dashed" ? K.dashLine : sub ? K.subLine : K.groupLine;
       let fill = K.group[tone] || K.group.plain;
-      if (g.accent) { line = Object.assign({}, line, { color: g.accent, width: 1.25 }); fill = wash(g.accent, dark ? 0.16 : 0.07); }
+      if (g.accent) { line = Object.assign({}, line, { color: g.accent, width: board ? 0.75 : 1.25 }); fill = wash(g.accent, dark ? 0.16 : 0.07); }
       slide.addShape(board ? pres.shapes.RECTANGLE : pres.shapes.ROUNDED_RECTANGLE, { objectName: key, x: gx, y: gy, w: g.w, h: g.h, rectRadius: board ? undefined : 0.06, fill: { color: fill }, line });
       if (g.id) box[g.id] = { x: gx, y: gy, w: g.w, h: g.h };
       const size = g.size || (board ? (sub ? 10.5 : 12) : 10.5);
@@ -861,7 +878,7 @@ function createDeck({ title, header, theme, palette = "navy", presenter, usePres
       const b = box[n.id];
       let line = n.strong ? K.strongLine : K.nodeLine;
       let fill = K.node;
-      if (n.accent) { line = { color: n.accent, width: 1.25 }; fill = wash(n.accent, dark ? 0.16 : 0.07); }
+      if (n.accent) { line = { color: n.accent, width: board ? 0.75 : 1.25 }; fill = wash(n.accent, dark ? 0.16 : 0.07); }
       if (n.dashed) line = Object.assign({}, line, { color: n.accent || K.edgeDash, dashType: "dash" });
       const key = `${name}-node-${n.id}`;
       if (n.items) {
@@ -904,19 +921,34 @@ function createDeck({ title, header, theme, palette = "navy", presenter, usePres
       const look = { fontSize: board ? 8.5 : 9, bold: dark, color: e.color || (e.dashed ? K.muted : K.ink), valign: "middle" };
       if (Math.abs(a.y - b.y) < 0.01) {
         const cx = a.x + (b.x - a.x) * f;
-        const left = cx - (bw + lw) / 2;
+        let left = cx - (bw + lw) / 2;
         const top = e.below ? a.y + 0.04 : a.y - d - 0.04;
+        // a panel's side running through the label: move the label to the wider clear side of it
+        const lo = Math.min(a.x, b.x) + 0.04, hi = Math.max(a.x, b.x) - 0.04, span = bw + lw;
+        groups.forEach((g) => {
+          const gy0 = oy + g.y, gy1 = gy0 + g.h;
+          if (top + d < gy0 || top > gy1) return;
+          [ox + g.x, ox + g.x + g.w].forEach((bx) => {
+            if (bx <= left - 0.04 || bx >= left + span + 0.04) return;
+            const after = hi - (bx + 0.07), before = (bx - 0.07) - lo;
+            if (after >= span && (after >= before || before < span)) left = bx + 0.07 + Math.max(0, (Math.min(after, span + 0.6) - span) / 2);
+            else if (before >= span) left = bx - 0.07 - span - Math.max(0, (Math.min(before, span + 0.6) - span) / 2);
+          });
+        });
         if (e.step) badge(`${key}-step`, e.step, left, top);
         if (label) text(slide, `${key}-label`, label, Object.assign({ x: left + bw, y: top, w: lw, h: d }, look));
       } else {
         const cy = a.y + (b.y - a.y) * f;
-        const left = e.below ? a.x - 0.06 - bw - lw : a.x + 0.06;
+        const left = e.below ? a.x - 0.09 - bw - lw : a.x + 0.09;
         if (e.step) badge(`${key}-step`, e.step, left, cy - d / 2);
         if (label) text(slide, `${key}-label`, label, Object.assign({ x: left + bw, y: cy - d / 2, w: lw, h: d }, look));
       }
     });
     function badge(key, n, bx, by) {
-      labelBox(slide, key, String(n), bx, by, d, d, { shape: "ellipse", fill: K.badge, line: null, fontSize: 8.5, bold: true, color: K.badgeInk, margin: [0, 0, 2, 0] });
+      // a plain circle and the number in its own box with an exact line height: every editor
+      // then centres the digit the same way (text inside the shape drifts between editors)
+      slide.addShape(pres.shapes.OVAL, { objectName: key, x: bx, y: by, w: d, h: d, fill: { color: K.badge }, line: { type: "none" } });
+      text(slide, `${key}-n`, String(n), { x: bx - 0.05, y: by, w: d + 0.1, h: d, fontSize: String(n).length > 1 ? 7.5 : 8.5, bold: true, color: K.badgeInk, align: "center", valign: "middle", lineSpacing: 9, wrap: false });
     }
 
     if (legend) {
@@ -1091,7 +1123,7 @@ function createDeck({ title, header, theme, palette = "navy", presenter, usePres
     weeks.forEach((wk, i) => {
       const a = perWeek ? tx + i * perWeek * dw : dx(wk.from);
       const b = i < weeks.length - 1 ? (perWeek ? tx + (i + 1) * perWeek * dw : dx(weeks[i + 1].from)) : tx + tw;
-      slide.addShape(pres.shapes.RECTANGLE, { objectName: `${name}-week-${i}`, x: a + 0.02, y, w: b - a - 0.04, h: weekH - 0.06, fill: { color: i % 2 ? TINT : "E4E9F2" }, line: { type: "none" } });
+      slide.addShape(pres.shapes.RECTANGLE, { objectName: `${name}-week-${i}`, x: a + 0.02, y, w: b - a - 0.04, h: weekH - 0.06, fill: { color: i % 2 ? TINT : C.accent6 }, line: { type: "none" } });
       text(slide, `${name}-week-${i}-text`, wk.label, { x: a + 0.02, y: y + (weekH - 0.06) / 2 - 0.11, w: b - a - 0.04, h: 0.22, fontSize: 10, bold: true, color: NAVY, align: "center", valign: "middle", wrap: false });
     });
     slide.addShape(pres.shapes.LINE, { objectName: `${name}-head-line`, x, y: rowsTop, w, h: 0, line: { color: NAVY, width: 1.25 } });
@@ -1210,6 +1242,62 @@ function createDeck({ title, header, theme, palette = "navy", presenter, usePres
     });
   }
 
+  // Academic paper booktabs-style table: thick top/bottom rules, crisp midrule under
+  // header, optional highlighted row(s) for "Ours" / adopted method, optional group rules.
+  function paperTable(slide, name, header, rows, x, y, w, colW, {
+    rowH = 0.44, headH = 0.40, fontSize = 11.5, align, highlightRows = [], groupAfter = [],
+  } = {}) {
+    const topRule = { type: "solid", pt: 1.5, color: HEX.dk2 };
+    const midRule = { type: "solid", pt: 0.9, color: HEX.dk2 };
+    const groupRule = { type: "solid", pt: 0.75, color: HEX.accent2 };
+    const hair = { type: "solid", pt: 0.5, color: HEX.accent6 };
+    const none = { type: "none" };
+    const hiSet = new Set(Array.isArray(highlightRows) ? highlightRows : [highlightRows]);
+    const grpSet = new Set(Array.isArray(groupAfter) ? groupAfter : [groupAfter]);
+    const colAlign = (j) => (align ? align[j] : j === 0 ? "left" : "right");
+    const head = header.map((h, j) => ({
+      text: h,
+      options: {
+        bold: true, color: HEX.dk2, fill: { color: "FFFFFF" }, align: colAlign(j),
+        border: [topRule, none, midRule, none],
+      },
+    }));
+    const body = rows.map((r, ri) => {
+      const isLast = ri === rows.length - 1;
+      const isHi = hiSet.has(ri);
+      const bot = isLast ? topRule : grpSet.has(ri) ? groupRule : hair;
+      return r.map((c, j) => {
+        const cell = typeof c === "string" ? { text: c, options: {} } : { text: c.text, options: Object.assign({}, c.options) };
+        const baseOpts = { align: colAlign(j), border: [none, none, bot, none] };
+        if (isHi) baseOpts.fill = { color: HEX.lt2 };
+        cell.options = Object.assign(baseOpts, cell.options);
+        return cell;
+      });
+    });
+    slide.addTable([head].concat(body), {
+      objectName: name, x, y, w, colW, fontSize, color: HEX.dk1, valign: "middle", margin: [4, 7, 4, 7],
+      rowH: [headH].concat(rows.map(() => rowH)),
+    });
+  }
+
+  // Academic paper takeaway callout: thin left accent bar + pale tint fill (no heavy black block).
+  function callout(slide, name, x, y, w, h, title, items, { fontSize = 11.5 } = {}) {
+    slide.addShape(pres.shapes.RECTANGLE, {
+      objectName: `${name}-bg`, x, y, w, h, fill: { color: TINT }, line: { color: C.accent6, width: 0.75 },
+    });
+    slide.addShape(pres.shapes.RECTANGLE, {
+      objectName: `${name}-bar`, x, y, w: 0.07, h, fill: { color: NAVY }, line: { type: "none" },
+    });
+    const list = Array.isArray(items) ? items : [items];
+    text(slide, `${name}-title`, title, {
+      x: x + 0.22, y: y + 0.10, w: w - 0.34, h: 0.28, fontSize: fontSize + 0.5, bold: true, color: NAVY, valign: "middle",
+    });
+    const bodyText = list.length === 1 ? list[0] : list.map((it) => `•  ${it}`).join("\n");
+    text(slide, `${name}-body`, bodyText, {
+      x: x + 0.22, y: y + 0.38, w: w - 0.34, h: h - 0.44, fontSize, color: C.text1, valign: "top", lineSpacingMultiple: 1.25,
+    });
+  }
+
   const high = (t) => ({ text: t, options: { bold: true, color: HEX.accent5 } });
   const strong = (t) => ({ text: t, options: { bold: true, color: HEX.dk2 } });
 
@@ -1222,7 +1310,7 @@ function createDeck({ title, header, theme, palette = "navy", presenter, usePres
   return {
     pres, C, W, H, MX, CW,
     cover, contents, divider, content, closing, ending, phaseOverview, phaseDetail,
-    text, bullets, vline, barLabel, tabBox, stat, pill, summary, caption, downArrow, rightArrow, phaseFlow, photo, video, flowArrow, labelBox, calendar, sequenceDiagram, archDiagram, roadmap, gantt, valueTiles, barChart, table, high, strong,
+    text, bullets, vline, barLabel, tabBox, stat, pill, summary, callout, caption, downArrow, rightArrow, phaseFlow, photo, video, flowArrow, labelBox, calendar, sequenceDiagram, archDiagram, roadmap, gantt, valueTiles, barChart, table, paperTable, high, strong,
     save,
   };
 }
